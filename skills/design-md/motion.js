@@ -4,7 +4,9 @@
   const els = [...document.querySelectorAll('body *')].slice(0, 4000);
 
   const trans = {}, animations = [], seenAnim = {};
-  let sticky = 0, snap = null, preserve3d = 0;
+  let sticky = 0, preserve3d = 0;
+  const snapRoot = [document.documentElement, document.body].find((el) => getComputedStyle(el).scrollSnapType !== 'none');
+  let snap = snapRoot ? `${hint(snapRoot)}: ${getComputedStyle(snapRoot).scrollSnapType}` : null;
   for (const el of els) {
     const s = getComputedStyle(el);
     if (s.display === 'none') continue;
@@ -40,12 +42,14 @@
   };
   for (const sheet of document.styleSheets) { try { walk(sheet.cssRules); } catch { /* cross-origin */ } }
 
-  // Probe is safe for canvases the page already set up; runs after scroll so lazy canvases exist.
-  const ctxOf = (c) => { for (const t of ['webgl2', 'webgl', '2d']) { try { if (c.getContext(t)) return t; } catch { /* ignore */ } } return 'unknown'; };
+  // Recorded by canvas-init.js. Never call getContext here: on an unused canvas it creates a context and locks the page out of other types.
+  const ctxOf = (c) => window.__designMdCanvas?.get(c) || 'unknown';
+  // Fixed to the viewport, itself or through an ancestor. offsetParent is set when a transformed ancestor contains the fixed element instead.
+  const isFixed = (el) => { for (let n = el; n; n = n.parentElement) if (getComputedStyle(n).position === 'fixed' && !n.offsetParent) return true; return false; };
   const canvases = [...document.querySelectorAll('canvas')].filter((c) => c.offsetWidth > 50 && c.offsetHeight > 50).slice(0, 8).map((c) => {
     const r = c.getBoundingClientRect();
-    const top = Math.round(r.top + scrollY);
-    return { w: Math.round(r.width), h: Math.round(r.height), top, left: Math.round(r.left), context: ctxOf(c), hero: top < innerHeight && r.width > innerWidth * 0.4 };
+    const fixed = isFixed(c), top = Math.round(fixed ? r.top : r.top + scrollY);
+    return { w: Math.round(r.width), h: Math.round(r.height), top, left: Math.round(r.left), fixed, context: ctxOf(c), hero: top < innerHeight && r.width > innerWidth * 0.4 };
   });
   const videos = [...document.querySelectorAll('video[autoplay]')].slice(0, 5).map((v) => ({ w: v.offsetWidth, h: v.offsetHeight, muted: v.muted, loop: v.loop }));
 

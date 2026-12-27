@@ -94,22 +94,23 @@ Then point your agent at the file, for example: *"Build a pricing page using DES
 
 ## How it works
 
-The skill is a set of instructions (`SKILL.md`) plus three small JavaScript functions that Claude runs inside the page through Playwright's `browser_evaluate`.
+The skill is a set of instructions (`SKILL.md`) plus three small JavaScript functions that Claude runs inside the page through Playwright's `browser_evaluate`, and one init script that is registered before the page loads.
 
 ```
 skills/design-md/
   SKILL.md        the step-by-step flow, writing rules and the output template
   extract.js      static design tokens
   motion.js       transitions, animations, scroll and 3D/media
+  canvas-init.js  records which context type each canvas gets
   stack.js        front-end stack and effect detection
   examples/       a finished, lint-clean DESIGN.md (linear.app)
-  test/           a fixture page and a self-check for motion.js and stack.js
+  test/           a fixture page and a self-check for the scripts
   docs/           the original design spec and implementation plan
 ```
 
 ### The flow
 
-1. **Open** the URL at 1440x900. Close cookie banners. If a captcha or block page appears, stop and write nothing.
+1. **Open** the URL, with `canvas-init.js` registered first, at 1440x900. Close cookie banners. If a captcha or block page appears, stop and write nothing.
 2. **Wait for intro animations** to finish so values are not read mid-fade. Then run `extract.js`.
 3. **Look**: screenshots at the top, middle and bottom of the page. Note what moves or reveals on scroll.
 4. **Motion and stack**: scroll the whole page so lazy content loads, then run `motion.js` and `stack.js`.
@@ -131,14 +132,14 @@ Each script is one arrow function with no imports that returns plain JSON.
 - fonts, and type styles for `h1`-`h4`, `p`, `a`, `li`, `small`, `code`, nav links and footer
 - border radii, box shadows and spacing values ranked by frequency
 - sample buttons, inputs, cards and nav bars with their computed styles
-- `:root` CSS variables and media-query breakpoints
+- `:root` CSS variables (the values active in the current theme) and media-query breakpoints
 
 **`motion.js`** returns:
 - the most used `transition` values (property, duration, easing)
 - running CSS animations and `@keyframes` rules (numbered duplicates merged)
 - whether a `prefers-reduced-motion` rule exists
 - `scroll-behavior`, scroll snap and sticky element count
-- canvases with their context type (`webgl2`, `webgl`, `2d`), size and position, plus Spline, model-viewer, autoplay video and CSS 3D usage
+- canvases with their context type (`webgl2`, `webgl`, `2d`, or `unknown` if `canvas-init.js` did not see it created), size and position, plus Spline, model-viewer, autoplay video and CSS 3D usage
 
 **`stack.js`** (async) detects about 100 libraries by checking page globals, DOM markers, loaded resource URLs, CSS, and the source text of every loaded script, lazy chunks included. Categories: framework/platform, UI kit and icons, 3D, 2D, animation, scroll, text, slider, page transition, audio and physics. It also pulls out:
 - GLSL shader source, which Claude describes in plain words (never copied in full)

@@ -42,6 +42,7 @@ async (page) => {
     oklch: ex.page.bg === '#11161f' && ex.page.color === '#ebeff5',
     displayP3: ex.components.buttons[1]?.bg === '#ff0000 @0.5',
     activeVars: ex.cssVariables['--canvas'] === 'white' && ex.cssVariables['--surface'] === 'white',
+    bodyThemeVars: ex.cssVariables['--panel'] === 'black',
     visibleH1: ex.typography.h1?.size === '72px',
   };
   return { allPass: Object.values(checks).every(Boolean), checks };

@@ -57,21 +57,20 @@
       font: `${s.fontWeight} ${s.fontSize}/${s.lineHeight}`, shadow: s.boxShadow, height: Math.round(el.offsetHeight) };
   });
 
-  const varHosts = {}, breakpoints = new Set(); // varHosts: variable name -> html or body, whichever sets it closest to the content
+  const varNames = new Set(), breakpoints = new Set();
   const walk = (rules) => { // recursive: Tailwind v4 nests @media inside rules and @layer
     for (const rule of rules) {
       if (rule.media) (rule.media.mediaText.match(/\d+(\.\d+)?(px|em|rem)/g) || []).forEach((b) => breakpoints.add(b));
       if (/(^|,\s*)(:root|html|body)\b/.test(rule.selectorText || '') && !rule.media)
-        for (const host of [document.documentElement, document.body]) if (host.matches(rule.selectorText))
-          for (const p of rule.style) if (p.startsWith('--') && !p.startsWith('--tw-') && varHosts[p] !== document.body) varHosts[p] = host;
+        for (const p of rule.style) if (p.startsWith('--') && !p.startsWith('--tw-')) varNames.add(p);
       if (rule.cssRules) walk(rule.cssRules);
     }
   };
   for (const sheet of document.styleSheets) { try { walk(sheet.cssRules); } catch { /* cross-origin sheet */ } }
-  // Read the values in effect now: a rule in the stylesheet may belong to an inactive theme or media query.
-  const vars = Object.fromEntries(Object.entries(varHosts).map(([p, host]) => [p, getComputedStyle(host).getPropertyValue(p).trim()]).filter(([, v]) => v).slice(0, 150));
-
+  // Read the values in effect on body: a rule may belong to an inactive theme, and a theme class on body overrides :root.
   const body = getComputedStyle(document.body);
+  const vars = Object.fromEntries([...varNames].map((p) => [p, body.getPropertyValue(p).trim()]).filter(([, v]) => v).slice(0, 150));
+
   return {
     url: location.href, title: document.title,
     meta: { description: document.querySelector('meta[name=description]')?.content, themeColor: document.querySelector('meta[name=theme-color]')?.content },

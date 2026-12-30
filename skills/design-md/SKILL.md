@@ -13,7 +13,7 @@ Uses Playwright MCP (`mcp__plugin_playwright_playwright__*`). Load the browser t
 
 `extract.js`, `motion.js` and `stack.js` sit next to this file. To run one: Read it, drop the leading comment lines, and pass the remaining arrow function as the `function` argument of `browser_evaluate`. All return JSON. `stack.js` is async (it fetches scripts), which `browser_evaluate` supports.
 
-`canvas-init.js` is different: it must be in place before the page loads. Register it once, before the first `browser_navigate`, with `browser_run_code_unsafe`: `async (page) => { await page.addInitScript({ path: '<absolute path to canvas-init.js, forward slashes>' }); }`. It records which context type each canvas gets, and `motion.js` reads those records.
+`canvas-init.js` is different: it must be in place before the page loads. Register it once, before the first `browser_navigate`, with `browser_run_code_unsafe`: `async (page) => { await page.addInitScript({ path: '<absolute path to canvas-init.js, forward slashes>' }); }`. It records which context type each canvas gets, and `motion.js` reads those records. If registering it fails, carry on without it and say under Known Gaps that canvas context types could not be measured.
 
 ## Flow
 

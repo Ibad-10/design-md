@@ -137,7 +137,7 @@ async () => {
   const sources = [...document.scripts].filter((s) => !s.src && s.textContent.length > 200).map((s, i) => ({ name: `inline-${i}`, src: s.textContent }));
   let failed = 0;
   await Promise.all(urls.map(async (u) => {
-    try { const r = await fetch(u); if (!r.ok) throw 0; const t = await r.text(); if (t.length < 8e6) sources.push({ name: u.split('/').pop().split('?')[0], src: t }); }
+    try { const r = await fetch(u, { signal: AbortSignal.timeout(10000) }); if (!r.ok) throw 0; const t = await r.text(); if (t.length < 8e6) sources.push({ name: u.split('/').pop().split('?')[0], src: t }); }
     catch { failed++; }
   }));
 

@@ -2,22 +2,33 @@
 () => {
   const count = (map, key, w = 1) => { if (key) map[key] = (map[key] || 0) + w; };
   const top = (map, n) => Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, n);
+  const pixel = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  // oklch(), lab(), color(display-p3 ...) etc.: paint one opaque sRGB pixel and read it back. Alpha comes from the string.
+  const toRgba = (c) => {
+    if (!CSS.supports('color', c)) return null;
+    const alpha = c.match(/\/\s*([^)\s]+)\s*\)$/);
+    pixel.fillStyle = alpha ? c.slice(0, alpha.index) + ')' : c;
+    pixel.fillRect(0, 0, 1, 1);
+    return [...pixel.getImageData(0, 0, 1, 1).data.slice(0, 3), alpha ? parseFloat(alpha[1]) || 0 : 1];
+  };
   const toHex = (c) => {
-    const m = c.match(/rgba?\(([^)]+)\)/);
-    if (!m) return null;
-    const [r, g, b, a = 1] = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
+    const m = c.match(/^rgba?\(([^)]+)\)/);
+    const rgba = m ? m[1].split(/[ ,/]+/).filter(Boolean).map(Number) : toRgba(c);
+    if (!rgba) return null;
+    const [r, g, b, a = 1] = rgba;
     if (a === 0) return null;
     const hex = '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
     return a < 1 ? `${hex} @${a}` : hex;
   };
 
+  const visible = (r, s) => r.width && r.height && s.visibility !== 'hidden' && s.display !== 'none';
+
   const text = {}, bg = {}, border = {}, radius = {}, shadow = {}, spacing = {}, fonts = {};
   const els = [...document.querySelectorAll('body *')].slice(0, 4000);
   for (const el of els) {
     const r = el.getBoundingClientRect();
-    if (!r.width || !r.height) continue;
     const s = getComputedStyle(el);
-    if (s.visibility === 'hidden' || s.display === 'none') continue;
+    if (!visible(r, s)) continue;
     const area = Math.min(r.width * r.height, 200000) / 1000;
     if (el.childNodes.length && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
       count(text, toHex(s.color));
@@ -30,7 +41,7 @@
   }
 
   const typeOf = (sel) => {
-    const el = document.querySelector(sel);
+    const el = [...document.querySelectorAll(sel)].find((e) => visible(e.getBoundingClientRect(), getComputedStyle(e)));
     if (!el) return null;
     const s = getComputedStyle(el);
     return { sample: el.textContent.trim().slice(0, 60), font: s.fontFamily, size: s.fontSize, weight: s.fontWeight,
@@ -46,18 +57,20 @@
       font: `${s.fontWeight} ${s.fontSize}/${s.lineHeight}`, shadow: s.boxShadow, height: Math.round(el.offsetHeight) };
   });
 
-  const vars = {}, breakpoints = new Set();
+  const varNames = new Set(), breakpoints = new Set();
   const walk = (rules) => { // recursive: Tailwind v4 nests @media inside rules and @layer
     for (const rule of rules) {
       if (rule.media) (rule.media.mediaText.match(/\d+(\.\d+)?(px|em|rem)/g) || []).forEach((b) => breakpoints.add(b));
       if (/(^|,\s*)(:root|html|body)\b/.test(rule.selectorText || '') && !rule.media)
-        for (const p of rule.style) if (p.startsWith('--') && !p.startsWith('--tw-') && Object.keys(vars).length < 150) vars[p] = rule.style.getPropertyValue(p).trim();
+        for (const p of rule.style) if (p.startsWith('--') && !p.startsWith('--tw-')) varNames.add(p);
       if (rule.cssRules) walk(rule.cssRules);
     }
   };
   for (const sheet of document.styleSheets) { try { walk(sheet.cssRules); } catch { /* cross-origin sheet */ } }
-
+  // Read the values in effect on body: a rule may belong to an inactive theme, and a theme class on body overrides :root.
   const body = getComputedStyle(document.body);
+  const vars = Object.fromEntries([...varNames].map((p) => [p, body.getPropertyValue(p).trim()]).filter(([, v]) => v).slice(0, 150));
+
   return {
     url: location.href, title: document.title,
     meta: { description: document.querySelector('meta[name=description]')?.content, themeColor: document.querySelector('meta[name=theme-color]')?.content },
